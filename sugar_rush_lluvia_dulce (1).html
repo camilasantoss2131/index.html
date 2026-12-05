@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sugar Rush: Lluvia Dulce - Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 50%, #a1c4fd 100%);
+            touch-action: none;
+        }
+
+        /* Fondo animado de caramelos flotantes sutiles */
+        .bg-pattern {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.45) 2px, transparent 2px);
+            background-size: 32px 32px;
+        }
+
+        /* Botones estilo Candy Arcade 3D */
+        .btn-candy {
+            transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2), 0 10px 20px rgba(0, 0, 0, 0.15);
+            position: relative;
+            top: 0;
+        }
+        .btn-candy:hover:not(:disabled) {
+            transform: translateY(-2px) scale(1.02);
+            filter: brightness(1.06);
+        }
+        .btn-candy:active:not(:disabled) {
+            top: 4px;
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2), 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+        .btn-candy:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            filter: grayscale(0.4);
+        }
+
+        /* Animaciones suaves */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-8px) rotate(2deg); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            80% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Scrollbar personalizada para la galería */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #ff6b9d;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex items-center justify-center bg-pattern">
+
+    <!-- CONTENEDOR PRINCIPAL RESPONSIVO -->
+    <div id="app-container" class="relative w-full h-full max-w-4xl mx-auto flex flex-col overflow-hidden shadow-2xl bg-white/30 backdrop-blur-sm sm:rounded-3xl sm:h-[94vh] sm:border-4 sm:border-white/70">
+
+        <!-- BARRA SUPERIOR DE ESTADO (HUD GLOBAL) -->
+        <header class="z-20 flex items-center justify-between px-3 py-2 sm:px-5 sm:py-3 bg-white/80 backdrop-blur-md border-b-2 border-pink-200 shadow-sm">
+            <!-- Puntos Totales / Banco -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="flex items-center gap-1.5 bg-amber-100 border-2 border-amber-400 px-3 py-1 rounded-full shadow-inner">
+                    <span class="text-lg sm:text-xl">🪙</span>
+                    <span id="hud-bank-points" class="font-bold text-amber-800 text-sm sm:text-base">0</span>
+                </div>
+                <div class="flex items-center gap-1.5 bg-purple-100 border-2 border-purple-400 px-3 py-1 rounded-full shadow-inner" title="Tickets para girar la Ruleta">
+                    <span class="text-lg sm:text-xl">🎟️</span>
+                    <span id="hud-tickets" class="font-bold text-purple-800 text-sm sm:text-base">1</span>
+                </div>
+            </div>
+
+            <!-- Título mini en desktop -->
+            <div class="hidden md:flex items-center gap-2">
+                <span class="text-2xl">🍭</span>
+                <h1 class="font-bold text-xl bg-gradient-to-r from-pink-600 to-purple-600 bg-clip-text text-transparent">Sugar Rush: Lluvia Dulce</h1>
+            </div>
+
+            <!-- Controles de Audio y Menú -->
+            <div class="flex items-center gap-2">
+                <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-full bg-pink-100 hover:bg-pink-200 text-pink-700 border-2 border-pink-300 transition" title="Activar/Silenciar Sonido">
+                    🔊
+                </button>
+                <button id="btn-pause" onclick="togglePause()" class="hidden px-3 py-1.5 rounded-full bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm border-2 border-sky-300 shadow">
+                    ⏸️ Pausa
+                </button>
+            </div>
+        </header>
+
+        <!-- HUD DURANTE LA PARTIDA -->
+        <div id="game-hud" class="hidden z-10 px-3 py-2 sm:px-6 flex flex-col gap-1.5 bg-gradient-to-b from-white/70 to-transparent pointer-events-none">
+            <div class="flex items-center justify-between">
+                <!-- Vidas -->
+                <div id="hud-lives" class="flex items-center gap-1 text-xl sm:text-2xl drop-shadow">
+                    ❤️❤️❤️
+                </div>
+
+                <!-- Nivel y Combo -->
+                <div class="flex items-center gap-2">
+                    <span id="hud-powerup" class="hidden px-2.5 py-0.5 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-xs sm:text-sm shadow animate-pulse">
+                        🧲 Imán Dulce
+                    </span>
+                    <span id="hud-combo" class="hidden px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold text-xs sm:text-sm shadow animate-bounce">
+                        🔥 Combo x2
+                    </span>
+                    <div class="bg-pink-600 text-white px-3.5 py-1 rounded-full font-bold text-sm sm:text-base shadow-md border-2 border-pink-300">
+                        Nivel <span id="hud-level">1</span>
+                    </div>
+                </div>
+
+                <!-- Puntuación de la partida -->
+                <div class="bg-white/90 border-2 border-pink-400 px-3 py-1 rounded-full font-bold text-pink-700 text-sm sm:text-base shadow">
+                    Pts: <span id="hud-score">0</span>
+                </div>
+            </div>
+
+            <!-- Barra de progreso al siguiente nivel -->
+            <div class="w-full bg-white/80 h-3 rounded-full overflow-hidden border border-pink-300 shadow-inner">
+                <div id="hud-level-bar" class="h-full bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- ÁREA DE JUEGO (CANVAS) -->
+        <div id="canvas-wrapper" class="relative flex-1 w-full h-full overflow-hidden">
+            <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+            <!-- NOTIFICACIÓN FLOTANTE DE DESBLOQUEO / SUBIDA DE NIVEL -->
+            <div id="toast-banner" class="pointer-events-none hidden absolute top-6 left-1/2 -translate-x-1/2 z-30 bg-gradient-to-r from-amber-400 via-pink-500 to-purple-600 text-white px-6 py-3 rounded-2xl shadow-2xl border-4 border-white text-center animate-pop">
+                <p id="toast-title" class="font-bold text-lg sm:text-xl drop-shadow">¡NIVEL 2!</p>
+                <p id="toast-subtitle" class="text-xs sm:text-sm font-medium text-amber-100">¡Más velocidad y dulces!</p>
+            </div>
+        </div>
+
+        <!-- ==================== PANTALLA DE INICIO (MENÚ PRINCIPAL) ==================== -->
+        <div id="screen-menu" class="absolute inset-0 z-20 flex flex-col items-center justify-center p-4 bg-gradient-to-b from-pink-100/90 via-purple-100/90 to-sky-100/95 backdrop-blur-md">
+            <div class="text-center max-w-md w-full animate-pop">
+                <!-- Logo / Icono -->
+                <div class="text-6xl sm:text-7xl mb-2 animate-float drop-shadow-lg">
+                    🍬🍭🧁
+                </div>
+                <h1 class="text-3xl sm:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 drop-shadow-sm mb-2">
+                    Sugar Rush: Lluvia Dulce
+                </h1>
+                <p class="text-slate-600 text-sm sm:text-base mb-4 font-medium">
+                    ¡Atrapa delicias de repostería, abre bolsas sorpresa y esquiva los dulces dañados!
+                </p>
+
+                <!-- Resumen de Récord y Canasta Equipada -->
+                <div class="bg-white/80 rounded-2xl p-3 mb-5 border-2 border-pink-200 shadow-sm flex items-center justify-around">
+                    <div>
+                        <p class="text-xs text-slate-500 uppercase font-bold">Nivel Máximo</p>
+                        <p id="menu-max-level" class="text-xl font-extrabold text-purple-600">Nivel 1</p>
+                    </div>
+                    <div class="h-8 w-0.5 bg-pink-200"></div>
+                    <div>
+                        <p class="text-xs text-slate-500 uppercase font-bold">Canasta Equipada</p>
+                        <p id="menu-equipped-basket" class="text-base font-bold text-pink-600">🧺 Clásica</p>
+                    </div>
+                    <div class="h-8 w-0.5 bg-pink-200"></div>
+                    <div>
+                        <p class="text-xs text-slate-500 uppercase font-bold">Premios</p>
+                        <p id="menu-unlocked-count" class="text-xl font-extrabold text-amber-600">1 / 8</p>
+                    </div>
+                </div>
+
+                <!-- Botones Principales -->
+                <div class="flex flex-col gap-3">
+                    <button onclick="startGame()" class="btn-candy w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-extrabold text-xl sm:text-2xl border-b-4 border-rose-700 flex items-center justify-center gap-2">
+                        <span>▶️</span> ¡JUGAR AHORA!
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="openWheelModal()" class="btn-candy py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold text-base sm:text-lg border-b-4 border-orange-700 flex items-center justify-center gap-1.5 relative">
+                            <span>🎡</span> Ruleta
+                            <span id="menu-ticket-badge" class="absolute -top-2 -right-2 bg-purple-600 text-white text-xs font-bold px-2 py-0.5 rounded-full border-2 border-white shadow">1</span>
+                        </button>
+
+                        <button onclick="openTrophiesModal()" class="btn-candy py-3.5 px-3 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold text-base sm:text-lg border-b-4 border-indigo-800 flex items-center justify-center gap-1.5">
+                            <span>🏆</span> Premios
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Guía rápida de ítems -->
+                <div class="mt-4 bg-white/75 rounded-2xl p-3 text-xs text-slate-700 border border-white shadow-sm space-y-1.5">
+                    <div class="flex flex-wrap justify-center gap-x-2.5 gap-y-1 font-medium">
+                        <span>🍬 +10</span>
+                        <span>🍭 +20</span>
+                        <span>🍩 +25</span>
+                        <span>🍪 +30</span>
+                        <span>🧁 +35</span>
+                        <span>🍫 +40</span>
+                        <span>🍰 +45</span>
+                    </div>
+                    <div class="pt-1 border-t border-pink-100 flex flex-wrap justify-center gap-x-3 gap-y-1">
+                        <span class="text-amber-700 font-bold">🛍️ Bolsa Sorpresa: ¡Imán, x2 Pts, +100 o 🎟️!</span>
+                    </div>
+                    <div class="flex flex-wrap justify-center gap-x-3 gap-y-1 text-rose-600 font-bold">
+                        <span>🤢 Caramelo Podrido -1❤️</span>
+                        <span>🦷 Caries -1❤️</span>
+                        <span>🫧 Chicle Pegajoso -1❤️</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL DE PAUSA ==================== -->
+        <div id="screen-pause" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+            <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-4 border-pink-300 animate-pop">
+                <div class="text-5xl mb-2">⏸️</div>
+                <h2 class="text-3xl font-extrabold text-pink-600 mb-4">Juego en Pausa</h2>
+                <div class="flex flex-col gap-3">
+                    <button onclick="togglePause()" class="btn-candy py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-white font-bold text-lg border-b-4 border-teal-700">
+                        ▶️ Continuar
+                    </button>
+                    <button onclick="openWheelModal()" class="btn-candy py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold text-lg border-b-4 border-orange-700">
+                        🎡 Ir a la Ruleta
+                    </button>
+                    <button onclick="quitToMenu()" class="btn-candy py-3 rounded-2xl bg-slate-200 text-slate-700 font-bold text-lg border-b-4 border-slate-400">
+                        🏠 Menú Principal
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PANTALLA DE GAME OVER ==================== -->
+        <div id="screen-gameover" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
+            <div class="bg-white rounded-3xl p-6 max-w-md w-full text-center shadow-2xl border-4 border-rose-300 animate-pop">
+                <div class="text-6xl mb-2">😵‍💫🍬</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-rose-600 mb-1">¡Fin del Juego!</h2>
+                <p class="text-slate-500 text-sm mb-4">¡Demasiados dulces podridos y caries!</p>
+
+                <div class="bg-pink-50 rounded-2xl p-4 mb-5 border-2 border-pink-200 grid grid-cols-2 gap-3">
+                    <div>
+                        <p class="text-xs text-slate-500 font-bold uppercase">Puntos Ganados</p>
+                        <p id="go-score" class="text-2xl font-extrabold text-pink-600">+0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-bold uppercase">Nivel Alcanzado</p>
+                        <p id="go-level" class="text-2xl font-extrabold text-purple-600">Nivel 1</p>
+                    </div>
+                    <div class="col-span-2 pt-2 border-t border-pink-200">
+                        <p class="text-xs text-slate-500 font-bold uppercase">Banco Total Disponible</p>
+                        <p id="go-total-bank" class="text-xl font-extrabold text-amber-600">🪙 0 pts</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <button onclick="startGame()" class="btn-candy py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-extrabold text-xl border-b-4 border-rose-700">
+                        🔄 Jugar de Nuevo
+                    </button>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="openWheelModal()" class="btn-candy py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold text-base border-b-4 border-orange-700">
+                            🎡 Ruleta
+                        </button>
+                        <button onclick="openTrophiesModal()" class="btn-candy py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold text-base border-b-4 border-indigo-800">
+                            🏆 Premios
+                        </button>
+                    </div>
+                    <button onclick="quitToMenu()" class="text-slate-500 hover:text-slate-700 font-bold text-sm py-1">
+                        Volver al Inicio
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL DE RULETA DE LA FORTUNA ==================== -->
+        <div id="modal-wheel" class="hidden absolute inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-slate-900/70 backdrop-blur-md">
+            <div class="bg-gradient-to-b from-amber-50 to-pink-50 rounded-3xl p-5 max-w-md w-full text-center shadow-2xl border-4 border-amber-300 relative animate-pop">
+                <button onclick="closeWheelModal()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold text-lg flex items-center justify-center border border-rose-300">
+                    ✕
+                </button>
+
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-600 to-pink-600">
+                    🎡 Ruleta de Dulces
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-600 mb-3">
+                    ¡Gira para ganar puntos extra, vidas o desbloquear premios exclusivos!
+                </p>
+
+                <!-- Contenedor de la Ruleta Canvas -->
+                <div class="relative w-64 h-64 sm:w-72 sm:h-72 mx-auto my-2 flex items-center justify-center">
+                    <!-- Puntero superior -->
+                    <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 text-3xl drop-shadow-md">
+                        🔻
+                    </div>
+                    <canvas id="wheelCanvas" width="300" height="300" class="w-full h-full rounded-full shadow-xl border-4 border-amber-400"></canvas>
+                </div>
+
+                <!-- Resultado del giro -->
+                <div id="wheel-result-box" class="min-h-[3.2rem] flex items-center justify-center my-2 px-3 py-1.5 rounded-xl bg-white/80 border border-amber-200">
+                    <p id="wheel-result-text" class="text-sm sm:text-base font-bold text-slate-700">
+                        ¡Usa un 🎟️ Ticket o 150 🪙 para girar!
+                    </p>
+                </div>
+
+                <!-- Botones de Giro -->
+                <div class="grid grid-cols-2 gap-3 mt-2">
+                    <button id="btn-spin-ticket" onclick="spinWheel('ticket')" class="btn-candy py-3 px-2 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold text-sm sm:text-base border-b-4 border-indigo-800 flex flex-col items-center">
+                        <span>🎟️ Usar Ticket</span>
+                        <span id="wheel-ticket-count" class="text-xs text-purple-200">Disponibles: 1</span>
+                    </button>
+
+                    <button id="btn-spin-coins" onclick="spinWheel('coins')" class="btn-candy py-3 px-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold text-sm sm:text-base border-b-4 border-orange-700 flex flex-col items-center">
+                        <span>🪙 Girar (150 pts)</span>
+                        <span id="wheel-coin-count" class="text-xs text-amber-100">Tienes: 0</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL DE PREMIOS / TROFEOS Y SKINS ==================== -->
+        <div id="modal-trophies" class="hidden absolute inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-slate-900/70 backdrop-blur-md">
+            <div class="bg-white rounded-3xl p-5 max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border-4 border-purple-300 relative animate-pop">
+                <div class="flex items-center justify-between pb-3 border-b-2 border-purple-100">
+                    <div>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-purple-700">🏆 Galería de Premios</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Desbloquea por nivel, canjea con puntos o gánalos en la ruleta.</p>
+                    </div>
+                    <button onclick="closeTrophiesModal()" class="w-9 h-9 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold text-lg flex items-center justify-center border border-rose-300">
+                        ✕
+                    </button>
+                </div>
+
+                <!-- Lista de Premios -->
+                <div id="trophies-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto py-3 pr-1 flex-1">
+                    <!-- Se genera dinámicamente por JS -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. SISTEMA DE AUDIO SINTETIZADO (WEB AUDIO API - SIN ARCHIVOS EXTERNOS)
+         * ============================================================================
+         */
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTone(freq, type, duration, vol = 0.15, slideTo = null) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                if (slideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+                }
+
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+
+            catchSweet(combo = 1) {
+                const base = 440 + Math.min(combo * 45, 400);
+                this.playTone(base, 'sine', 0.15, 0.18, base * 1.35);
+            }
+
+            catchStar() {
+                this.playTone(587.33, 'triangle', 0.12, 0.2);
+                setTimeout(() => this.playTone(880, 'triangle', 0.25, 0.2), 90);
+                setTimeout(() => this.playTone(1174.66, 'sine', 0.3, 0.22), 180);
+            }
+
+            hitBad() {
+                this.playTone(180, 'sawtooth', 0.3, 0.22, 65);
+            }
+
+            levelUp() {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((n, i) => {
+                    setTimeout(() => this.playTone(n, 'triangle', 0.22, 0.2), i * 90);
+                });
+            }
+
+            wheelTick() {
+                this.playTone(700, 'sine', 0.04, 0.08);
+            }
+
+            wheelWin() {
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.5];
+                notes.forEach((n, i) => {
+                    setTimeout(() => this.playTone(n, 'sine', 0.25, 0.22), i * 80);
+                });
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        function toggleSound() {
+            sfx.muted = !sfx.muted;
+            document.getElementById('btn-sound').textContent = sfx.muted ? '🔇' : '🔊';
+            if (!sfx.muted) sfx.catchSweet(1);
+        }
+
+        /**
+         * ============================================================================
+         * 2. CATÁLOGO DE PREMIOS, SKINS DE CANASTA Y ESTADO PERSISTENTE
+         * ============================================================================
+         */
+        const PRIZES_CATALOG = [
+            {
+                id: 'basket_classic',
+                name: 'Canasta Clásica',
+                icon: '🧺',
+                type: 'skin',
+                desc: 'Tu fiel canasta de mimbre inicial.',
+                unlockLevel: 1,
+                cost: 0,
+                colorPrimary: '#d97706',
+                colorSecondary: '#fef3c7',
+                borderColor: '#92400e'
+            },
+            {
+                id: 'trophy_lollipop',
+                name: 'Varita de Caramelo',
+                icon: '🍭',
+                type: 'trophy',
+                desc: 'Trofeo dulce por superar tus primeros retos.',
+                unlockLevel: 2,
+                cost: 200,
+                badge: 'Nivel 2 o 200 pts'
+            },
+            {
+                id: 'basket_pink',
+                name: 'Canasta Fresa Neón',
+                icon: '🍓',
+                type: 'skin',
+                desc: 'Canasta brillante con esencia de fresa.',
+                unlockLevel: 3,
+                cost: 350,
+                colorPrimary: '#ec4899',
+                colorSecondary: '#fce7f3',
+                borderColor: '#9d174d'
+            },
+            {
+                id: 'trophy_bear',
+                name: 'Osito de Gomita Real',
+                icon: '🧸',
+                type: 'trophy',
+                desc: 'Mascota oficial del Reino de Azúcar.',
+                unlockLevel: 4,
+                cost: 500,
+                badge: 'Nivel 4 o 500 pts'
+            },
+            {
+                id: 'basket_gold',
+                name: 'Canasta Dorada',
+                icon: '👑',
+                type: 'skin',
+                desc: 'Forjada en caramelo de oro puro.',
+                unlockLevel: 5,
+                cost: 800,
+                colorPrimary: '#eab308',
+                colorSecondary: '#fef9c3',
+                borderColor: '#854d0e'
+            },
+            {
+                id: 'trophy_crown',
+                name: 'Corona de Azúcar',
+                icon: '👸',
+                type: 'trophy',
+                desc: 'Símbolo de los maestros atrapa-dulces.',
+                unlockLevel: 7,
+                cost: 1200,
+                badge: 'Nivel 7 o 1200 pts'
+            },
+            {
+                id: 'basket_galaxy',
+                name: 'Canasta Galáctica',
+                icon: '🌌',
+                type: 'skin',
+                desc: 'Atrae dulces de otra dimensión.',
+                unlockLevel: 8,
+                cost: 1600,
+                colorPrimary: '#6366f1',
+                colorSecondary: '#e0e7ff',
+                borderColor: '#312e81'
+            },
+            {
+                id: 'trophy_cake',
+                name: 'Pastel Supremo',
+                icon: '🎂',
+                type: 'trophy',
+                desc: 'El trofeo definitivo de la pastelería.',
+                unlockLevel: 10,
+                cost: 2500,
+                badge: 'Nivel 10 o 2500 pts'
+            }
+        ];
+
+        // Estado guardado del jugador
+        let playerData = {
+            bankPoints: 150, // Empieza con 150 puntos de bienvenida
+            tickets: 1,      // 1 giro gratis inicial
+            maxLevel: 1,
+            unlockedIds: ['basket_classic'],
+            equippedBasketId: 'basket_classic'
+        };
+
+        function loadPlayerData() {
+            try {
+                const saved = localStorage.getItem('atrapa_dulces_save_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    playerData = { ...playerData, ...parsed };
+                }
+            } catch (e) {
+                console.warn('No se pudo cargar localStorage:', e);
+            }
+            checkLevelUnlocks(false);
+            updateAllUI();
+        }
+
+        function savePlayerData() {
+            try {
+                localStorage.setItem('atrapa_dulces_save_v1', JSON.stringify(playerData));
+            } catch (e) {
+                console.warn('No se pudo guardar en localStorage:', e);
+            }
+            updateAllUI();
+        }
+
+        function checkLevelUnlocks(notify = true) {
+            let newlyUnlocked = [];
+            PRIZES_CATALOG.forEach(item => {
+                if (!playerData.unlockedIds.includes(item.id) && playerData.maxLevel >= item.unlockLevel) {
+                    playerData.unlockedIds.push(item.id);
+                    newlyUnlocked.push(item);
+                }
+            });
+            if (newlyUnlocked.length > 0) {
+                savePlayerData();
+                if (notify) {
+                    showToast(`🏆 ¡Premio Desbloqueado!`, `${newlyUnlocked[0].icon} ${newlyUnlocked[0].name}`);
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. LÓGICA PRINCIPAL DEL JUEGO (CANVAS, FÍSICA, DULCES Y NIVELES)
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('canvas-wrapper');
+
+        let gameState = 'MENU'; // MENU, PLAYING, PAUSED, GAMEOVER
+        let animationFrameId = null;
+        let lastTimestamp = 0;
+
+        // Variables de la partida actual
+        let score = 0;
+        let level = 1;
+        let lives = 3;
+        const maxLives = 5;
+        let combo = 0;
+        let extraLifeFromWheel = false;
+
+        // Efectos activos de la Bolsa Sorpresa
+        let magnetTimer = 0;
+        let doublePointsTimer = 0;
+
+        // Entidades
+        let basket = {
+            x: 200,
+            y: 500,
+            width: 100,
+            height: 52,
+            targetX: 200,
+            speed: 680
+        };
+
+        let items = [];
+        let particles = [];
+        let floatingTexts = [];
+        let spawnTimer = 0;
+
+        // Definición de tipos de objetos que caen (100% temática de dulces y repostería)
+        const ITEM_TYPES = [
+            // Dulces buenos
+            { id: 'candy', emoji: '🍬', points: 10, good: true, weight: 28, radius: 22 },
+            { id: 'lollipop', emoji: '🍭', points: 20, good: true, weight: 22, radius: 24 },
+            { id: 'donut', emoji: '🍩', points: 25, good: true, weight: 18, radius: 24 },
+            { id: 'cookie', emoji: '🍪', points: 30, good: true, weight: 15, radius: 23 },
+            { id: 'cupcake', emoji: '🧁', points: 35, good: true, weight: 13, radius: 25 },
+            { id: 'chocolate', emoji: '🍫', points: 40, good: true, weight: 10, radius: 24 },
+            { id: 'cake', emoji: '🍰', points: 45, good: true, weight: 8, radius: 25 },
+            // Objeto especial: Bolsa Sorpresa
+            { id: 'mystery_bag', emoji: '🛍️', points: 50, good: true, isMysteryBag: true, weight: 7, radius: 26 },
+            // Obstáculos malos (dulces dañados / peligrosos)
+            { id: 'rotten_candy', emoji: '🤢', subEmoji: '🍬', points: -25, good: false, weight: 22, radius: 24 },
+            { id: 'cavity', emoji: '🦷', points: -30, good: false, weight: 18, radius: 23 },
+            { id: 'sticky_gum', emoji: '🫧', points: -20, good: false, weight: 16, radius: 23 }
+        ];
+
+        // Controles de teclado
+        const keys = { left: false, right: false };
+
+        function resizeCanvas() {
+            const rect = wrapper.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+
+            // Ajustar tamaño de canasta proporcionalmente en móviles
+            basket.width = Math.max(82, Math.min(115, canvas.width * 0.18));
+            basket.height = basket.width * 0.52;
+            basket.y = canvas.height - basket.height - 18;
+            basket.x = Math.max(basket.width / 2, Math.min(canvas.width - basket.width / 2, basket.x));
+            basket.targetX = basket.x;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Eventos de entrada: Ratón, Táctil y Teclado
+        function updateBasketTarget(clientX) {
+            if (gameState !== 'PLAYING') return;
+            const rect = canvas.getBoundingClientRect();
+            const relX = clientX - rect.left;
+            const halfW = basket.width / 2;
+            basket.targetX = Math.max(halfW, Math.min(canvas.width - halfW, relX));
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            updateBasketTarget(e.clientX);
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                updateBasketTarget(e.touches[0].clientX);
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                updateBasketTarget(e.touches[0].clientX);
+            }
+        }, { passive: true });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+            if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+                if (gameState === 'PLAYING' || gameState === 'PAUSED') togglePause();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+        });
+
+        // Cálculo de meta de puntos por nivel
+        function getPointsForLevel(lvl) {
+            return (lvl - 1) * 150 + Math.pow(lvl - 1, 2) * 35;
+        }
+
+        function getNextLevelTarget(lvl) {
+            return getPointsForLevel(lvl + 1);
+        }
+
+        function startGame() {
+            sfx.init();
+            resizeCanvas();
+
+            score = 0;
+            level = 1;
+            lives = extraLifeFromWheel ? 4 : 3;
+            extraLifeFromWheel = false;
+            combo = 0;
+            magnetTimer = 0;
+            doublePointsTimer = 0;
+            items = [];
+            particles = [];
+            floatingTexts = [];
+            spawnTimer = 0;
+
+            basket.x = canvas.width / 2;
+            basket.targetX = basket.x;
+
+            gameState = 'PLAYING';
+
+            // Ocultar pantallas superpuestas y mostrar HUD
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('screen-pause').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+            document.getElementById('btn-pause').classList.remove('hidden');
+
+            updateGameHUD();
+            lastTimestamp = performance.now();
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                document.getElementById('screen-pause').classList.remove('hidden');
+                document.getElementById('btn-pause').textContent = '▶️ Reanudar';
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                document.getElementById('screen-pause').classList.add('hidden');
+                document.getElementById('btn-pause').textContent = '⏸️ Pausa';
+                lastTimestamp = performance.now();
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function quitToMenu() {
+            gameState = 'MENU';
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            document.getElementById('screen-pause').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('game-hud').classList.add('hidden');
+            document.getElementById('btn-pause').classList.add('hidden');
+            document.getElementById('screen-menu').classList.remove('hidden');
+            updateAllUI();
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            sfx.hitBad();
+
+            // Sumar puntos obtenidos al banco del jugador
+            playerData.bankPoints += score;
+            if (level > playerData.maxLevel) {
+                playerData.maxLevel = level;
+            }
+            checkLevelUnlocks(false);
+            savePlayerData();
+
+            document.getElementById('go-score').textContent = `+${score} pts`;
+            document.getElementById('go-level').textContent = `Nivel ${level}`;
+            document.getElementById('go-total-bank').textContent = `🪙 ${playerData.bankPoints} pts`;
+
+            document.getElementById('btn-pause').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.remove('hidden');
+        }
+
+        // Generación progresiva de ítems según el nivel
+        function spawnItem() {
+            // A mayor nivel, mayor probabilidad de ítems malos (desde ~22% en nivel 1 hasta ~48% en niveles altos)
+            const badChance = Math.min(0.48, 0.20 + (level - 1) * 0.032);
+            const isBad = Math.random() < badChance;
+
+            const pool = ITEM_TYPES.filter(t => t.good === !isBad);
+            const totalWeight = pool.reduce((acc, item) => acc + item.weight, 0);
+            let r = Math.random() * totalWeight;
+            let chosen = pool[0];
+
+            for (const item of pool) {
+                if (r < item.weight) {
+                    chosen = item;
+                    break;
+                }
+                r -= item.weight;
+            }
+
+            const margin = 35;
+            const x = margin + Math.random() * (canvas.width - margin * 2);
+            // Velocidad escala con el nivel
+            const baseSpeed = 190 + (level - 1) * 38;
+            const speed = baseSpeed + Math.random() * 95;
+
+            items.push({
+                ...chosen,
+                x,
+                y: -30,
+                speed,
+                rotation: (Math.random() - 0.5) * 0.5,
+                rotSpeed: (Math.random() - 0.5) * 3.5,
+                wobbleOffset: Math.random() * Math.PI * 2
+            });
+        }
+
+        function createParticles(x, y, color, count = 12) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+                const speed = 80 + Math.random() * 180;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 40,
+                    size: 4 + Math.random() * 5,
+                    color,
+                    alpha: 1,
+                    life: 0.45 + Math.random() * 0.25
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                alpha: 1,
+                vy: -65
+            });
+        }
+
+        function showToast(title, subtitle) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-subtitle').textContent = subtitle;
+            banner.classList.remove('hidden');
+            clearTimeout(banner._timer);
+            banner._timer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 2600);
+        }
+
+        function triggerMysteryBag(x, y) {
+            sfx.catchStar();
+            createParticles(x, y, '#fbbf24', 24);
+            createParticles(x, y, '#a855f7', 16);
+
+            const effects = ['points', 'magnet', 'double', 'ticket'];
+            const chosenEffect = effects[Math.floor(Math.random() * effects.length)];
+
+            if (chosenEffect === 'points') {
+                score += 100;
+                addFloatingText(x, y - 20, '🛍️ ¡BOLSA SORPRESA! +100 PTS', '#d97706');
+                showToast('🛍️ ¡BOLSA SORPRESA!', '¡Lluvia dulce de +100 puntos!');
+            } else if (chosenEffect === 'magnet') {
+                magnetTimer = 7.5;
+                addFloatingText(x, y - 20, '🧲 ¡IMÁN DULCE ACTIVADO!', '#0284c7');
+                showToast('🧲 ¡IMÁN DULCE!', '¡Atraes todos los dulces cercanos por 7.5s!');
+            } else if (chosenEffect === 'double') {
+                doublePointsTimer = 8.0;
+                addFloatingText(x, y - 20, '✨ ¡DULCES X2 ACTIVADO!', '#9333ea');
+                showToast('✨ ¡MODO X2 PUNTOS!', '¡Todos tus dulces valen el doble por 8s!');
+            } else if (chosenEffect === 'ticket') {
+                playerData.tickets += 1;
+                savePlayerData();
+                addFloatingText(x, y - 20, '🎟️ ¡+1 TICKET DE RULETA!', '#7c3aed');
+                showToast('🎟️ ¡PREMIO SORPRESA!', '¡Ganaste +1 Ticket para la Ruleta!');
+            }
+        }
+
+        function updateGame(dt) {
+            // Actualizar temporizadores de poderes de la Bolsa Sorpresa
+            if (magnetTimer > 0) {
+                magnetTimer = Math.max(0, magnetTimer - dt);
+                if (magnetTimer === 0) updateGameHUD();
+            }
+            if (doublePointsTimer > 0) {
+                doublePointsTimer = Math.max(0, doublePointsTimer - dt);
+                if (doublePointsTimer === 0) updateGameHUD();
+            }
+
+            // Movimiento de canasta por teclado
+            const halfW = basket.width / 2;
+            if (keys.left) {
+                basket.targetX -= basket.speed * dt;
+            }
+            if (keys.right) {
+                basket.targetX += basket.speed * dt;
+            }
+            basket.targetX = Math.max(halfW, Math.min(canvas.width - halfW, basket.targetX));
+
+            // Interpolación suave hacia targetX
+            basket.x += (basket.targetX - basket.x) * Math.min(1, dt * 18);
+
+            // Frecuencia de aparición según nivel (más rápido en niveles altos)
+            const spawnInterval = Math.max(0.28, 0.92 - (level - 1) * 0.075);
+            spawnTimer += dt;
+            if (spawnTimer >= spawnInterval) {
+                spawnTimer = 0;
+                spawnItem();
+            }
+
+            // Actualizar ítems que caen
+            for (let i = items.length - 1; i >= 0; i--) {
+                const it = items[i];
+                it.y += it.speed * dt;
+                it.rotation += it.rotSpeed * dt;
+                // Ligero balanceo horizontal en niveles altos
+                if (level >= 4) {
+                    it.x += Math.sin(it.y * 0.02 + it.wobbleOffset) * 35 * dt;
+                }
+
+                // Efecto Imán Dulce: atrae dulces buenos cercanos hacia la canasta
+                if (magnetTimer > 0 && it.good) {
+                    const dx = basket.x - it.x;
+                    const dy = basket.y - it.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < 280 && dist > 1) {
+                        it.x += (dx / dist) * 420 * dt;
+                        it.y += (dy / dist) * 260 * dt;
+                    }
+                }
+
+                // Detección de colisión con la canasta
+                const hitX = Math.abs(it.x - basket.x) < (basket.width * 0.48 + it.radius * 0.6);
+                const hitY = (it.y + it.radius * 0.6 >= basket.y) && (it.y - it.radius * 0.6 <= basket.y + basket.height * 0.7);
+
+                if (hitX && hitY) {
+                    if (it.good) {
+                        combo++;
+                        const comboMult = combo >= 10 ? 2 : (combo >= 5 ? 1.5 : 1);
+                        const powerMult = doublePointsTimer > 0 ? 2 : 1;
+                        const earned = Math.round(it.points * comboMult * powerMult);
+                        score += earned;
+
+                        if (it.isMysteryBag) {
+                            triggerMysteryBag(it.x, basket.y);
+                        } else {
+                            sfx.catchSweet(combo);
+                            createParticles(it.x, basket.y, doublePointsTimer > 0 ? '#a855f7' : '#ec4899', 10);
+                            addFloatingText(it.x, basket.y - 10, `+${earned}`, doublePointsTimer > 0 ? '#9333ea' : '#db2777');
+                        }
+
+                        // Comprobar subida de nivel
+                        const nextTarget = getNextLevelTarget(level);
+                        if (score >= nextTarget) {
+                            level++;
+                            sfx.levelUp();
+                            playerData.tickets += 1; // Gana 1 ticket de ruleta al subir de nivel
+                            if (level > playerData.maxLevel) {
+                                playerData.maxLevel = level;
+                                checkLevelUnlocks(false);
+                            }
+                            savePlayerData();
+                            createParticles(basket.x, basket.y, '#a855f7', 25);
+                            showToast(`🎉 ¡NIVEL ${level}!`, `¡Velocidad aumentada y +1 🎟️ Ticket!`);
+                        }
+                    } else {
+                        // Ítem malo atrapado
+                        combo = 0;
+                        lives--;
+                        score = Math.max(0, score + it.points);
+                        sfx.hitBad();
+                        createParticles(it.x, basket.y, '#ef4444', 18);
+                        addFloatingText(it.x, basket.y - 12, `💥 -1 ❤️`, '#dc2626');
+
+                        if (lives <= 0) {
+                            updateGameHUD();
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+
+                    items.splice(i, 1);
+                    updateGameHUD();
+                    continue;
+                }
+
+                // Eliminar si sale por abajo
+                if (it.y > canvas.height + 40) {
+                    if (it.good && !it.isMysteryBag) {
+                        // Rompe el combo si dejas caer un dulce normal
+                        combo = 0;
+                        updateGameHUD();
+                    }
+                    items.splice(i, 1);
+                }
+            }
+
+            // Actualizar partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 320 * dt; // gravedad
+                p.life -= dt;
+                p.alpha = Math.max(0, p.life * 1.6);
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // Actualizar textos flotantes
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.alpha -= dt * 1.25;
+                if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        function drawBasket() {
+            const skin = PRIZES_CATALOG.find(p => p.id === playerData.equippedBasketId) || PRIZES_CATALOG[0];
+            const x = basket.x;
+            const y = basket.y;
+            const w = basket.width;
+            const h = basket.height;
+
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Sombra suave bajo la canasta
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.beginPath();
+            ctx.ellipse(0, h + 4, w * 0.45, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Asa trasera de la canasta
+            ctx.strokeStyle = skin.borderColor;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(0, 6, w * 0.36, Math.PI, 0);
+            ctx.stroke();
+
+            // Cuerpo trapecio redondeado de la canasta
+            ctx.fillStyle = skin.colorPrimary;
+            ctx.strokeStyle = skin.borderColor;
+            ctx.lineWidth = 3.5;
+
+            ctx.beginPath();
+            ctx.moveTo(-w * 0.5, 4);
+            ctx.lineTo(w * 0.5, 4);
+            ctx.lineTo(w * 0.38, h);
+            ctx.quadraticCurveTo(0, h + 6, -w * 0.38, h);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Trama decorativa de mimbre / brillo
+            ctx.strokeStyle = skin.colorSecondary;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-w * 0.42, h * 0.42);
+            ctx.lineTo(w * 0.42, h * 0.42);
+            ctx.moveTo(-w * 0.39, h * 0.72);
+            ctx.lineTo(w * 0.39, h * 0.72);
+            ctx.stroke();
+
+            // Borde superior grueso
+            ctx.fillStyle = skin.colorSecondary;
+            ctx.beginPath();
+            ctx.roundRect(-w * 0.53, -2, w * 1.06, 11, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            // Emblema de la skin en el centro
+            ctx.font = '18px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(skin.icon, 0, h * 0.55);
+
+            ctx.restore();
+        }
+
+        function drawGame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Aura visual alrededor de la canasta si hay poder de Imán o X2 activo
+            if (magnetTimer > 0 || doublePointsTimer > 0) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(basket.x, basket.y + basket.height * 0.4, basket.width * 0.85, 0, Math.PI * 2);
+                ctx.strokeStyle = magnetTimer > 0 ? 'rgba(6, 182, 212, 0.55)' : 'rgba(168, 85, 247, 0.55)';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([8, 6]);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Dibujar ítems que caen
+            items.forEach(it => {
+                ctx.save();
+                ctx.translate(it.x, it.y);
+                ctx.rotate(it.rotation);
+
+                if (it.isMysteryBag) {
+                    // Brillo dorado y aura especial para la Bolsa Sorpresa
+                    const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.1;
+                    ctx.scale(pulse, pulse);
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, it.radius * 1.15, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+                    ctx.fill();
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.stroke();
+
+                    ctx.shadowColor = '#fbbf24';
+                    ctx.shadowBlur = 18;
+                } else if (!it.good) {
+                    // Aura roja/verde tóxica clara para diferenciar obstáculos malos
+                    ctx.beginPath();
+                    ctx.arc(0, 0, it.radius * 1.05, 0, Math.PI * 2);
+                    ctx.fillStyle = it.id === 'rotten_candy' ? 'rgba(34, 197, 94, 0.25)' : 'rgba(239, 68, 68, 0.25)';
+                    ctx.fill();
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeStyle = it.id === 'rotten_candy' ? '#15803d' : '#dc2626';
+                    ctx.stroke();
+
+                    ctx.shadowColor = 'rgba(220, 38, 38, 0.6)';
+                    ctx.shadowBlur = 10;
+                }
+
+                ctx.font = `${it.radius * 1.85}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(it.emoji, 0, 0);
+
+                // Si es caramelo podrido, añadir mini caramelo en esquina para refuerzo visual
+                if (it.subEmoji) {
+                    ctx.font = `${it.radius * 0.95}px sans-serif`;
+                    ctx.fillText(it.subEmoji, it.radius * 0.55, it.radius * 0.55);
+                }
+
+                ctx.restore();
+            });
+
+            // Dibujar Canasta
+            drawBasket();
+
+            // Dibujar Partículas
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Dibujar Textos Flotantes
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = ft.alpha;
+                ctx.font = 'bold 20px Fredoka, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+        }
+
+        function gameLoop(timestamp) {
+            if (gameState !== 'PLAYING') return;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            updateGame(dt);
+            drawGame();
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function updateGameHUD() {
+            document.getElementById('hud-score').textContent = score;
+            document.getElementById('hud-level').textContent = level;
+
+            // Vidas
+            let heartsStr = '';
+            for (let i = 0; i < lives; i++) heartsStr += '❤️';
+            for (let i = lives; i < 3; i++) heartsStr += '🖤';
+            document.getElementById('hud-lives').textContent = heartsStr;
+
+            // Combo
+            const comboBadge = document.getElementById('hud-combo');
+            if (combo >= 5) {
+                comboBadge.classList.remove('hidden');
+                comboBadge.textContent = combo >= 10 ? `🔥 Combo x2 (${combo})` : `⚡ Combo x1.5 (${combo})`;
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+
+            // Poder activo de Bolsa Sorpresa
+            const powerBadge = document.getElementById('hud-powerup');
+            if (magnetTimer > 0) {
+                powerBadge.classList.remove('hidden');
+                powerBadge.textContent = `🧲 Imán (${magnetTimer.toFixed(1)}s)`;
+            } else if (doublePointsTimer > 0) {
+                powerBadge.classList.remove('hidden');
+                powerBadge.textContent = `✨ x2 Pts (${doublePointsTimer.toFixed(1)}s)`;
+            } else {
+                powerBadge.classList.add('hidden');
+            }
+
+            // Barra de progreso de nivel
+            const currentLvlStart = getPointsForLevel(level);
+            const nextLvlTarget = getNextLevelTarget(level);
+            const pct = Math.min(100, Math.max(0, ((score - currentLvlStart) / (nextLvlTarget - currentLvlStart)) * 100));
+            document.getElementById('hud-level-bar').style.width = `${pct}%`;
+        }
+
+        /**
+         * ============================================================================
+         * 4. RULETA DE LA FORTUNA ANIMADA
+         * ============================================================================
+         */
+        const WHEEL_SEGMENTS = [
+            { label: '+100 pts', type: 'points', value: 100, color: '#f472b6', text: '#fff' },
+            { label: '🏆 Premio', type: 'prize', value: 1, color: '#a855f7', text: '#fff' },
+            { label: '+250 pts', type: 'points', value: 250, color: '#38bdf8', text: '#fff' },
+            { label: '+1 ❤️ Extra', type: 'life', value: 1, color: '#fb7185', text: '#fff' },
+            { label: '+500 pts', type: 'points', value: 500, color: '#fbbf24', text: '#78350f' },
+            { label: '+1 🎟️ Ticket', type: 'ticket', value: 1, color: '#34d399', text: '#064e3b' }
+        ];
+
+        let wheelAngle = 0;
+        let isSpinning = false;
+
+        function drawWheel() {
+            const wCanvas = document.getElementById('wheelCanvas');
+            const wCtx = wCanvas.getContext('2d');
+            const cx = wCanvas.width / 2;
+            const cy = wCanvas.height / 2;
+            const radius = cx - 6;
+            const arc = (Math.PI * 2) / WHEEL_SEGMENTS.length;
+
+            wCtx.clearRect(0, 0, wCanvas.width, wCanvas.height);
+
+            WHEEL_SEGMENTS.forEach((seg, i) => {
+                const startAngle = wheelAngle + i * arc;
+                const endAngle = startAngle + arc;
+
+                // Sector
+                wCtx.beginPath();
+                wCtx.moveTo(cx, cy);
+                wCtx.arc(cx, cy, radius, startAngle, endAngle);
+                wCtx.closePath();
+                wCtx.fillStyle = seg.color;
+                wCtx.fill();
+                wCtx.lineWidth = 3;
+                wCtx.strokeStyle = '#ffffff';
+                wCtx.stroke();
+
+                // Texto del sector
+                wCtx.save();
+                wCtx.translate(cx, cy);
+                wCtx.rotate(startAngle + arc / 2);
+                wCtx.textAlign = 'right';
+                wCtx.fillStyle = seg.text;
+                wCtx.font = 'bold 16px Fredoka, sans-serif';
+                wCtx.fillText(seg.label, radius - 18, 6);
+                wCtx.restore();
+            });
+
+            // Centro decorativo
+            wCtx.beginPath();
+            wCtx.arc(cx, cy, 24, 0, Math.PI * 2);
+            wCtx.fillStyle = '#ffffff';
+            wCtx.fill();
+            wCtx.lineWidth = 4;
+            wCtx.strokeStyle = '#f59e0b';
+            wCtx.stroke();
+
+            wCtx.font = '20px sans-serif';
+            wCtx.textAlign = 'center';
+            wCtx.textBaseline = 'middle';
+            wCtx.fillText('🍬', cx, cy);
+        }
+
+        function openWheelModal() {
+            if (gameState === 'PLAYING') {
+                togglePause();
+            }
+            updateWheelUI();
+            drawWheel();
+            document.getElementById('modal-wheel').classList.remove('hidden');
+        }
+
+        function closeWheelModal() {
+            if (isSpinning) return;
+            document.getElementById('modal-wheel').classList.add('hidden');
+            updateAllUI();
+        }
+
+        function updateWheelUI() {
+            document.getElementById('wheel-ticket-count').textContent = `Disponibles: ${playerData.tickets}`;
+            document.getElementById('wheel-coin-count').textContent = `Tienes: ${playerData.bankPoints}`;
+
+            document.getElementById('btn-spin-ticket').disabled = isSpinning || playerData.tickets < 1;
+            document.getElementById('btn-spin-coins').disabled = isSpinning || playerData.bankPoints < 150;
+        }
+
+        function spinWheel(method) {
+            if (isSpinning) return;
+            sfx.init();
+
+            if (method === 'ticket') {
+                if (playerData.tickets < 1) return;
+                playerData.tickets -= 1;
+            } else if (method === 'coins') {
+                if (playerData.bankPoints < 150) return;
+                playerData.bankPoints -= 150;
+            }
+
+            savePlayerData();
+            isSpinning = true;
+            updateWheelUI();
+            document.getElementById('wheel-result-text').textContent = '¡Girando... buena suerte! 🍀';
+
+            // Elegir segmento ganador aleatorio
+            const winIndex = Math.floor(Math.random() * WHEEL_SEGMENTS.length);
+            const arc = (Math.PI * 2) / WHEEL_SEGMENTS.length;
+
+            // El puntero está arriba (-Math.PI / 2)
+            // Calculamos ángulo final para caer exactamente en el centro de winIndex
+            const targetSegmentCenter = winIndex * arc + arc / 2;
+            const extraSpins = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+            const finalAngle = -Math.PI / 2 - targetSegmentCenter + extraSpins;
+
+            const startAngle = wheelAngle % (Math.PI * 2);
+            const totalDelta = finalAngle - startAngle;
+            const duration = 3400;
+            const startTime = performance.now();
+            let lastTickSector = -1;
+
+            function animateSpin(now) {
+                const elapsed = now - startTime;
+                const t = Math.min(1, elapsed / duration);
+                // Ease-out cúbico suave
+                const easeOut = 1 - Math.pow(1 - t, 3);
+
+                wheelAngle = startAngle + totalDelta * easeOut;
+                drawWheel();
+
+                // Sonido de tick al cruzar sectores
+                const currentSector = Math.floor(((wheelAngle % (Math.PI * 2)) + Math.PI * 2) / arc);
+                if (currentSector !== lastTickSector) {
+                    lastTickSector = currentSector;
+                    sfx.wheelTick();
+                }
+
+                if (t < 1) {
+                    requestAnimationFrame(animateSpin);
+                } else {
+                    isSpinning = false;
+                    resolveWheelReward(WHEEL_SEGMENTS[winIndex]);
+                }
+            }
+
+            requestAnimationFrame(animateSpin);
+        }
+
+        function resolveWheelReward(reward) {
+            sfx.wheelWin();
+            let msg = '';
+
+            if (reward.type === 'points') {
+                playerData.bankPoints += reward.value;
+                msg = `🎉 ¡Ganaste +${reward.value} puntos para tu banco!`;
+            } else if (reward.type === 'ticket') {
+                playerData.tickets += 1;
+                msg = `🎟️ ¡Ganaste +1 Ticket gratis para volver a girar!`;
+            } else if (reward.type === 'life') {
+                if (gameState === 'PAUSED' || gameState === 'PLAYING') {
+                    lives = Math.min(maxLives, lives + 1);
+                    updateGameHUD();
+                    msg = `❤️ ¡+1 Vida añadida a tu partida actual!`;
+                } else {
+                    extraLifeFromWheel = true;
+                    msg = `❤️ ¡Empezarás tu próxima partida con +1 Vida extra!`;
+                }
+            } else if (reward.type === 'prize') {
+                const locked = PRIZES_CATALOG.filter(p => !playerData.unlockedIds.includes(p.id));
+                if (locked.length > 0) {
+                    const randomPrize = locked[Math.floor(Math.random() * locked.length)];
+                    playerData.unlockedIds.push(randomPrize.id);
+                    msg = `🏆 ¡PREMIO DESBLOQUEADO: ${randomPrize.icon} ${randomPrize.name}!`;
+                } else {
+                    playerData.bankPoints += 600;
+                    msg = `👑 ¡Ya tienes todos los premios! Recibes +600 puntos.`;
+                }
+            }
+
+            savePlayerData();
+            document.getElementById('wheel-result-text').textContent = msg;
+            updateWheelUI();
+        }
+
+        /**
+         * ============================================================================
+         * 5. GALERÍA DE PREMIOS, CANJE Y EQUIPAMIENTO DE SKINS
+         * ============================================================================
+         */
+        function openTrophiesModal() {
+            renderTrophiesGrid();
+            document.getElementById('modal-trophies').classList.remove('hidden');
+        }
+
+        function closeTrophiesModal() {
+            document.getElementById('modal-trophies').classList.add('hidden');
+            updateAllUI();
+        }
+
+        function unlockWithPoints(prizeId) {
+            const prize = PRIZES_CATALOG.find(p => p.id === prizeId);
+            if (!prize || playerData.unlockedIds.includes(prizeId)) return;
+
+            if (playerData.bankPoints >= prize.cost) {
+                playerData.bankPoints -= prize.cost;
+                playerData.unlockedIds.push(prizeId);
+                if (prize.type === 'skin') {
+                    playerData.equippedBasketId = prizeId;
+                }
+                sfx.wheelWin();
+                savePlayerData();
+                renderTrophiesGrid();
+            }
+        }
+
+        function equipBasket(prizeId) {
+            if (!playerData.unlockedIds.includes(prizeId)) return;
+            playerData.equippedBasketId = prizeId;
+            sfx.catchSweet(2);
+            savePlayerData();
+            renderTrophiesGrid();
+        }
+
+        function renderTrophiesGrid() {
+            const grid = document.getElementById('trophies-grid');
+            grid.innerHTML = '';
+
+            PRIZES_CATALOG.forEach(item => {
+                const isUnlocked = playerData.unlockedIds.includes(item.id);
+                const isEquipped = playerData.equippedBasketId === item.id;
+                const canAfford = playerData.bankPoints >= item.cost;
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border-2 flex items-center gap-3 transition ${
+                    isUnlocked
+                        ? 'bg-gradient-to-br from-purple-50 to-pink-50 border-purple-300 shadow-sm'
+                        : 'bg-slate-100 border-slate-200 opacity-85'
+                }`;
+
+                let actionHTML = '';
+                if (isUnlocked) {
+                    if (item.type === 'skin') {
+                        if (isEquipped) {
+                            actionHTML = `<span class="px-3 py-1 rounded-full bg-emerald-500 text-white text-xs font-bold shadow">✅ Equipada</span>`;
+                        } else {
+                            actionHTML = `<button onclick="equipBasket('${item.id}')" class="btn-candy px-3 py-1.5 rounded-xl bg-pink-500 text-white text-xs font-bold border-b-2 border-pink-700">Equipar</button>`;
+                        }
+                    } else {
+                        actionHTML = `<span class="px-3 py-1 rounded-full bg-amber-400 text-amber-950 text-xs font-bold">🏅 Obtenido</span>`;
+                    }
+                } else {
+                    actionHTML = `
+                        <button onclick="unlockWithPoints('${item.id}')" ${canAfford ? '' : 'disabled'}
+                            class="btn-candy px-3 py-1.5 rounded-xl bg-amber-400 text-amber-950 text-xs font-extrabold border-b-2 border-amber-600">
+                            🪙 ${item.cost} pts
+                        </button>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shrink-0 ${
+                        isUnlocked ? 'bg-white shadow-inner border border-purple-200' : 'bg-slate-200 grayscale'
+                    }">
+                        ${isUnlocked ? item.icon : '🔒'}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <h3 class="font-bold text-slate-800 text-sm sm:text-base truncate">${item.name}</h3>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-200 text-purple-800 font-bold uppercase">
+                                ${item.type === 'skin' ? 'Canasta' : 'Trofeo'}
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 line-clamp-1">${item.desc}</p>
+                        <p class="text-[11px] font-semibold text-indigo-600 mt-0.5">
+                            ${isUnlocked ? '¡Coleccionado!' : `Desbloquea en Nivel ${item.unlockLevel} o canjea`}
+                        </p>
+                    </div>
+                    <div class="shrink-0">
+                        ${actionHTML}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 6. ACTUALIZACIÓN GLOBAL DE INTERFAZ E INICIALIZACIÓN
+         * ============================================================================
+         */
+        function updateAllUI() {
+            document.getElementById('hud-bank-points').textContent = playerData.bankPoints;
+            document.getElementById('hud-tickets').textContent = playerData.tickets;
+            document.getElementById('menu-ticket-badge').textContent = playerData.tickets;
+
+            document.getElementById('menu-max-level').textContent = `Nivel ${playerData.maxLevel}`;
+            document.getElementById('menu-unlocked-count').textContent = `${playerData.unlockedIds.length} / ${PRIZES_CATALOG.length}`;
+
+            const equipped = PRIZES_CATALOG.find(p => p.id === playerData.equippedBasketId) || PRIZES_CATALOG[0];
+            document.getElementById('menu-equipped-basket').textContent = `${equipped.icon} ${equipped.name.replace('Canasta ', '')}`;
+        }
+
+        window.onload = function () {
+            loadPlayerData();
+            resizeCanvas();
+            drawWheel();
+        };
+    </script>
+</body>
+</html>
